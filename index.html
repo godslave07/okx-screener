@@ -30,7 +30,7 @@ header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:
 .gear{width:44px;height:44px;margin:-10px -8px -10px 0;font-size:20px;color:var(--txt)}
 
 #unlock{display:none;margin:10px 14px 0;padding:12px;border:1px dashed var(--yel);border-radius:10px;color:var(--yel);text-align:center;font-weight:600}
-#prog{display:none;height:3px;background:var(--line)}#prog i{display:block;height:100%;width:0;background:var(--lime);transition:width .3s}
+#prog{display:none;height:3px;background:var(--line)}#seedn{font-family:var(--mono);font-size:11px;color:var(--lime);margin-right:4px}#prog i{display:block;height:100%;width:0;background:var(--lime);transition:width .3s}
 main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 90px}
 .view{display:none}.view.on{display:block}
 .empty{color:var(--dim);text-align:center;padding:50px 20px;line-height:1.6}
@@ -106,7 +106,7 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
 <body>
 <header>
   <div class="logo"><b>OKX</b><i>FUTURES</i></div>
-  <div class="st"><span class="dot" id="dot"></span><span id="stxt">Підключення…</span></div>
+  <div class="st"><span id="seedn"></span><span class="dot" id="dot"></span><span id="stxt">Підключення…</span></div>
   <button class="gear" id="gear" aria-label="Налаштування">⚙</button>
 </header>
 <div id="prog"><i></i></div>
@@ -346,8 +346,9 @@ async function seed(){
       }catch(e){}
     }));
     fill.style.width=Math.min(100,(i+12)/syms.length*100)+'%';
+    $('seedn').textContent=Math.min(i+12,syms.length)+'/'+syms.length;
   }
-  S.seedDone=true; bar.style.display='none';
+  S.seedDone=true; bar.style.display='none'; $('seedn').textContent='';
 }
 
 // funding / OI / об'єм
