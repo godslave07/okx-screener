@@ -276,7 +276,10 @@ function processTicker(s, price, vol, c24){
 function addFeed(e){ e.t=Date.now(); S.feed.unshift(e); if(S.feed.length>150) S.feed.pop(); if(view!=='sig') unseen++; }
 
 // ═══════════ ДАНІ: WS + REST ═══════════
-function setSt(cls, txt){ $('dot').className='dot '+cls; $('stxt').textContent=txt; }
+function setSt(cls, txt){ $('dot').className='dot '+cls; $('stxt').textContent=txt; S.live=null; }
+// LIVE-статус: кількість пар стає салатовою, коли історія завантажена для всіх
+function setLive(mode){ S.live=mode; $('dot').className='dot live'; const n=Object.keys(OKX.inst).length;
+  $('stxt').innerHTML=mode+' · <span style="color:'+(S.seedDone?'var(--lime)':'inherit')+';font-weight:'+(S.seedDone?700:400)+'">'+n+' пар</span>'; }
 let wsIdx=0;
 async function connect(){
   setSt('','Підключення…');
@@ -300,7 +303,7 @@ function openWs(){
     if(e.data==='pong') return;
     let m; try{m=JSON.parse(e.data);}catch(x){return;}
     if(!m.data) return;
-    if(!got){ got=true; stopRest(); setSt('live','LIVE · '+Object.keys(OKX.inst).length+' пар'); }
+    if(!got){ got=true; stopRest(); setLive('LIVE'); }
     S.lastMsg=Date.now();
     m.data.forEach(t=>S.tick[sym2(t.instId)]=t);
   };
@@ -316,7 +319,7 @@ function startRest(){
     try{
       const d=await api('/api/v5/market/tickers?instType=SWAP');
       d.forEach(t=>{ if(/-USDT-SWAP$/.test(t.instId)) S.tick[sym2(t.instId)]=t; });
-      setSt('live','LIVE · REST · '+Object.keys(OKX.inst).length+' пар');
+      setLive('LIVE · REST');
     }catch(e){ setSt('err','Помилка підключення'); }
   };
   poll(); S.rest=setInterval(poll,4000);
@@ -348,7 +351,7 @@ async function seed(){
     fill.style.width=Math.min(100,(i+12)/syms.length*100)+'%';
     $('seedn').textContent=Math.min(i+12,syms.length)+'/'+syms.length;
   }
-  S.seedDone=true; bar.style.display='none'; $('seedn').textContent='';
+  S.seedDone=true; bar.style.display='none'; $('seedn').textContent=''; if(S.live) setLive(S.live);
 }
 
 // funding / OI / об'єм
