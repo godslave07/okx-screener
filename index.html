@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>OKX Screener</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cpath d='M12 44 L24 30 L32 36 L50 16' stroke='%23b6f23a' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#000;--panel:#0c0c0c;--card:#111;--line:#222;--ink:#fff;--txt:#d6d6d6;--dim:#777;--lime:#b6f23a;--yel:#ffd400;--org:#ff9100;--red:#ff3d57;
+  --mono:ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif;height:100%}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pos{color:var(--lime)}.neg{color:var(--red)}.dim{color:var(--dim)}.org{color:var(--org)}.yel{color:var(--yel)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{font-weight:800;letter-spacing:-.3px;color:var(--ink);display:flex;align-items:center;gap:6px}
+.logo b{background:#fff;color:#000;padding:1px 6px;border-radius:4px}
+.logo i{font-style:normal;color:var(--lime)}
+.st{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.live{background:var(--lime);box-shadow:0 0 6px var(--lime)}.dot.err{background:var(--red)}
+.gear{width:44px;height:44px;margin:-10px -8px -10px 0;font-size:20px;color:var(--txt)}
+
+#unlock{display:none;margin:10px 14px 0;padding:12px;border:1px dashed var(--yel);border-radius:10px;color:var(--yel);text-align:center;font-weight:600}
+#prog{display:none;height:3px;background:var(--line)}#prog i{display:block;height:100%;width:0;background:var(--lime);transition:width .3s}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 90px}
+.view{display:none}.view.on{display:block}
+.empty{color:var(--dim);text-align:center;padding:50px 20px;line-height:1.6}
+
+/* signals */
+.sig{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--lime);border-radius:10px;padding:11px 12px;margin-bottom:8px}
+.sig.pull{border-left-color:var(--org)}
+.sig .nm{font-weight:800;color:var(--ink);font-size:16px}
+.sig .sub{font-size:12px;color:var(--dim)}
+.sig .val{margin-left:auto;text-align:right;font-weight:800;font-size:17px}
+.sig .tm{font-size:11px;color:var(--dim);font-weight:400}
+
+/* coin cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.card.faded{opacity:.5}
+.ch{display:flex;align-items:baseline;gap:8px}
+.ch .nm{font-size:19px;font-weight:800;color:var(--ink)}
+.ch .q{font-size:12px;color:var(--dim)}
+.ch .rep{font-size:12px;font-weight:800;color:var(--org);background:rgba(255,145,0,.12);padding:1px 6px;border-radius:5px}
+.ch .big{margin-left:auto;font-size:22px;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;margin:10px 0 12px}
+.grid div{display:flex;flex-direction:column}
+.grid small{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+.grid b{font-size:14px;font-weight:700}
+.acts{display:flex;gap:8px}
+.acts a,.acts button{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-weight:700;text-decoration:none;font-size:14px}
+.b-chart{background:#1b1b1b;color:var(--ink);border:1px solid #2c2c2c}
+.b-okx{background:var(--lime);color:#000}
+
+/* journal */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-size:20px;font-weight:800;color:var(--ink)}
+.tile small{font-size:11px;color:var(--dim)}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7;margin-bottom:12px}
+.grp b{color:var(--ink)}
+.jr{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.jr .top{display:flex;gap:8px;align-items:baseline}
+.jr .top b{color:var(--ink);font-size:15px}
+.jr .res{display:flex;gap:12px;margin-top:6px;flex-wrap:wrap}
+.jbtns{display:flex;gap:8px;margin:4px 0 12px}
+.jbtns button{flex:1;min-height:44px;border:1px solid #2c2c2c;border-radius:10px;font-weight:600}
+
+/* bottom nav */
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--dim);font-weight:600}
+nav button span{font-size:19px}
+nav button.on{color:var(--lime)}
+nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;padding:0 5px;margin-left:3px}
+
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:50;align-items:flex-end}
+.sheet.on{display:flex}
+.sheet .box{width:100%;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet h3{color:var(--ink);font-size:17px;margin-bottom:12px;display:flex;align-items:center}
+.sheet h3 button{margin-left:auto;width:44px;height:44px;font-size:22px;color:var(--dim)}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row label{flex:1}
+.row label small{display:block;color:var(--dim);font-size:12px}
+.row input[type=number],.row select{width:96px;min-height:44px;background:#000;color:var(--ink);border:1px solid #333;border-radius:8px;padding:0 10px;font-size:16px}
+.row input[type=checkbox]{width:26px;height:26px;accent-color:var(--lime)}
+.test{width:100%;min-height:44px;border:1px solid #333;border-radius:10px;margin-top:12px;font-weight:600}
+
+#chart-sheet .box{height:92vh;display:flex;flex-direction:column;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.tfs{display:flex;gap:6px;margin-bottom:10px}
+.tfs button{flex:1;min-height:40px;border:1px solid #333;border-radius:8px;font-weight:700;color:var(--dim)}
+.tfs button.on{background:var(--lime);color:#000;border-color:var(--lime)}
+#chart{flex:1;min-height:0;position:relative}
+#chart-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+#chart-okx{margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>OKX</b><i>FUTURES</i></div>
+  <div class="st"><span class="dot" id="dot"></span><span id="stxt">Підключення…</span></div>
+  <button class="gear" id="gear" aria-label="Налаштування">⚙</button>
+</header>
+<div id="prog"><i></i></div>
+<button id="unlock">🔔 Натисни, щоб увімкнути звук і вібрацію</button>
+
+<main>
+  <section class="view on" id="v-sig"><div id="sig-list"><div class="empty">Очікую сигналів…<br>Памп від <b class="yel" id="e-thr">3%</b> за <b class="yel" id="e-win">5 хв</b></div></div></section>
+  <section class="view" id="v-coins"><div id="coin-list"><div class="empty">Поки жодна монета не виросла до порогу</div></div></section>
+  <section class="view" id="v-jr">
+    <div class="tiles" id="jr-tiles"></div>
+    <div class="grp" id="jr-groups"></div>
+    <div class="jbtns"><button id="jr-copy">📋 Копіювати CSV</button><button id="jr-clear" class="neg">✕ Очистити</button></div>
+    <div id="jr-list"></div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-v="sig"><span>🚨</span><div>Сигнали<em class="cnt" id="n-sig" hidden></em></div></button>
+  <button data-v="coins"><span>📊</span><div>Монети<em class="cnt" id="n-coins" hidden></em></div></button>
+  <button data-v="jr"><span>📒</span><div>Журнал</div></button>
+</nav>
+
+<div class="sheet" id="set-sheet"><div class="box">
+  <h3>Налаштування <button data-close="set-sheet">✕</button></h3>
+  <div class="row"><label>Поріг пампу, %<small>Сигнал, коли ціна виросла на стільки</small></label><input type="number" id="c-thr" step="0.5" min="0.5" inputmode="decimal"></div>
+  <div class="row"><label>Вікно, хв<small>За який час рахувати ріст</small></label><select id="c-win"><option>1</option><option>3</option><option>5</option><option>10</option><option>15</option><option>30</option></select></div>
+  <div class="row"><label>Відкат від піку, %<small>Помаранчевий сигнал «ВІДКАТ»</small></label><input type="number" id="c-pull" step="0.5" min="0.3" inputmode="decimal"></div>
+  <div class="row"><label>Звук</label><input type="checkbox" id="c-sound"></div>
+  <div class="row"><label>Вібрація</label><input type="checkbox" id="c-vib"></div>
+  <div class="row"><label>Не гасити екран<small>Поки скринер відкритий</small></label><input type="checkbox" id="c-wake"></div>
+  <div class="row"><label>Як відкривати OKX<small>Якщо не відкривається додаток — спробуй інший спосіб</small></label>
+    <select id="c-open"><option value="intent">Додаток</option><option value="https">Посилання</option></select></div>
+  <button class="test" id="t-sound">▶ Тест сигналу</button>
+  <button class="test" id="t-okx">↗ Тест: відкрити BTC в OKX</button>
+  <p class="dim" style="font-size:12px;margin-top:12px;line-height:1.5">Поки екран вимкнений або браузер згорнутий, сторінка засинає і сигнали не ловляться.</p>
+</div></div>
+
+<div class="sheet" id="chart-sheet"><div class="box">
+  <h3><span id="chart-title">—</span> <button data-close="chart-sheet">✕</button></h3>
+  <div class="tfs" id="tfs"><button data-tf="1m" class="on">1m</button><button data-tf="5m">5m</button><button data-tf="15m">15m</button><button data-tf="1H">1H</button><button data-tf="4H">4H</button></div>
+  <div id="chart"><div id="chart-msg">⏳</div></div>
+  <a class="b-okx acts" id="chart-okx" style="min-height:48px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;text-decoration:none" href="#">Відкрити в OKX ↗</a>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>if(typeof LightweightCharts==="undefined")document.write('<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"><\/script>')</script>
+<script>
+{
+// ═══════════ НАЛАШТУВАННЯ ═══════════
+const $ = id => document.getElementById(id);
+const LS = {get(k,d){try{const v=localStorage.getItem('okxm_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+            set(k,v){try{localStorage.setItem('okxm_'+k,JSON.stringify(v));}catch(e){}}};
+const cfg = Object.assign({thr:3, win:5, pull:1.5, sound:true, vib:true, wake:false, open:'intent'}, LS.get('cfg',{}));
+const saveCfg = () => LS.set('cfg', cfg);
+
+// ═══════════ OKX API ═══════════
+const OKX = {
+  bases:['https://www.okx.com','https://eea.okx.com','https://my.okx.com'], bi:0,
+  wsPub:['wss://ws.okx.com:8443/ws/v5/public','wss://wseea.okx.com:8443/ws/v5/public'],
+  wsBiz:['wss://ws.okx.com:8443/ws/v5/business','wss://wseea.okx.com:8443/ws/v5/business'],
+  inst:{}, ready:null, oiSnap:{}, fundBulk:null
+};
+const sym2 = id => id.replace(/-USDT-SWAP$/,'');          // BTC-USDT-SWAP -> BTC
+const instOf = s => OKX.inst[s] || s+'-USDT-SWAP';
+
+const q=[]; let qBusy=false;
+const slot = () => new Promise(r=>{q.push(r);pump();});
+function pump(){ if(qBusy||!q.length) return; qBusy=true; q.shift()(); setTimeout(()=>{qBusy=false;pump();},85); }
+let rubik = Promise.resolve();
+const slowSlot = () => (rubik = rubik.then(()=>new Promise(r=>setTimeout(r,450))));
+
+async function api(path, slow){
+  await (slow ? slowSlot() : slot());
+  let err;
+  for(let i=0;i<OKX.bases.length;i++){
+    const idx=(OKX.bi+i)%OKX.bases.length;
+    try{
+      const r = await fetch(OKX.bases[idx]+path,{signal:AbortSignal.timeout(7000)});
+      const j = await r.json();
+      if(j.code!=='0'){ const e=new Error(j.msg||j.code); e.api=1; throw e; }
+      OKX.bi=idx; return j.data;
+    }catch(e){ err=e; if(e.api) throw e; }
+  }
+  throw err;
+}
+function ready(){
+  if(!OKX.ready) OKX.ready=(async()=>{
+    const d = await api('/api/v5/public/instruments?instType=SWAP');
+    d.filter(x=>x.settleCcy==='USDT'&&x.state==='live'&&/-USDT-SWAP$/.test(x.instId)).forEach(x=>OKX.inst[sym2(x.instId)]=x.instId);
+    if(!Object.keys(OKX.inst).length) throw new Error('no instruments');
+  })().catch(e=>{OKX.ready=null;throw e;});
+  return OKX.ready;
+}
+// свічки: повертає [{t,o,h,l,c,v}] від старих до нових
+async function candles(s, bar, limit, after, hist){
+  const path = `/api/v5/market/${hist?'history-candles':'candles'}?instId=${instOf(s)}&bar=${bar}&limit=${limit}`+(after?`&after=${after}`:'');
+  const d = await api(path);
+  return d.reverse().map(c=>({t:+c[0],o:+c[1],h:+c[2],l:+c[3],c:+c[4],v:+c[5]}));
+}
+
+// ═══════════ СТАН ═══════════
+const S = {prices:{}, hist:{}, chg:{}, chg24:{}, vol:{}, entry:{}, peaks:{}, pullFired:{}, lastSig:{}, episodes:{},
+           cool:{}, appeared:new Set(), details:{}, funding:{}, feed:[], seedDone:false, ws:null, rest:null, tick:{}};
+const PAGE_START = Date.now();
+let view='sig', unseen=0;
+
+// ═══════════ ЗВУК / ВІБРАЦІЯ / ЕКРАН ═══════════
+let actx=null;
+function audio(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); return actx; }
+function ping(off,f){ const c=audio(),o=c.createOscillator(),g=c.createGain(); o.connect(g);g.connect(c.destination);
+  o.frequency.value=f; const t=c.currentTime+off; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.5,t+.01);
+  g.gain.exponentialRampToValueAtTime(.001,t+.5); o.start(t); o.stop(t+.55); }
+function notify(kind){
+  try{ if(cfg.sound){ if(kind==='pull'){ping(0,660);ping(.2,520);} else {ping(0,1046); if(kind==='big'){ping(.15,1318);ping(.3,1568);}} } }catch(e){}
+  try{ if(cfg.vib && navigator.vibrate) navigator.vibrate(kind==='pull'?[80,60,80]:kind==='big'?[300,100,300]:[200]); }catch(e){}
+}
+const unlockBtn=$('unlock');
+if(cfg.sound||cfg.vib) unlockBtn.style.display='block';
+document.addEventListener('pointerdown',()=>{ try{audio();}catch(e){} unlockBtn.style.display='none'; },{once:true});
+let wakeLock=null;
+async function applyWake(){
+  try{
+    if(cfg.wake && document.visibilityState==='visible' && 'wakeLock' in navigator){ if(!wakeLock) { wakeLock=await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release',()=>wakeLock=null); } }
+    else if(!cfg.wake && wakeLock){ await wakeLock.release(); wakeLock=null; }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{ applyWake(); if(document.visibilityState==='visible') render(); });
+
+// ═══════════ ПОСИЛАННЯ НА ДОДАТОК OKX ═══════════
+function okxHref(s){
+  const path='www.okx.com/trade-swap/'+instOf(s).toLowerCase();
+  if(cfg.open==='https') return 'https://'+path;
+  return 'intent://'+path+'#Intent;scheme=https;package=com.okinc.okex.gp;S.browser_fallback_url='+encodeURIComponent('https://'+path)+';end';
+}
+
+// ═══════════ ЛОГІКА СИГНАЛІВ ═══════════
+function processTicker(s, price, vol, c24){
+  const now=Date.now(), winMs=cfg.win*60000;
+  S.prices[s]=price; S.vol[s]=vol; S.chg24[s]=c24;
+  const h = S.hist[s] = (S.hist[s]||[]); h.push({t:now,p:price});
+  while(h.length && now-h[0].t > winMs+15000) h.shift();
+  const old = h.find(x=>now-x.t<=winMs);
+  if(old && h.length>1){
+    const chg=(price-old.p)/old.p*100; S.chg[s]=chg;
+    if(chg>=cfg.thr && now-(S.cool[s]||0)>60000){
+      S.cool[s]=now; S.appeared.add(s);
+      if(!S.entry[s]) S.entry[s]=old.p;
+      const last=S.lastSig[s]||0; S.lastSig[s]=now;
+      let reps=(S.episodes[s]||[]).filter(t=>now-t<3600000).length;
+      if(now-last>10*60000){
+        S.episodes[s]=(S.episodes[s]||[]).filter(t=>now-t<3*3600000); S.episodes[s].push(now);
+        S.peaks[s]=price; S.pullFired[s]=null;
+        reps=S.episodes[s].filter(t=>now-t<3600000).length;
+        addJournal(s,price,chg,reps);
+      }
+      addFeed({type:'pump', s, chg, price, reps});
+      notify(chg>=cfg.thr*2?'big':'pump');
+    }
+  }
+  if(S.lastSig[s] && now-S.lastSig[s]<3600000){
+    if(!S.peaks[s]||price>S.peaks[s]) S.peaks[s]=price;
+    const pk=S.peaks[s], fp=(price-pk)/pk*100, fired=S.pullFired[s];
+    if(fp<=-cfg.pull && (!fired||pk>fired*1.01)){ S.pullFired[s]=pk; addFeed({type:'pull', s, chg:fp, price, pk}); notify('pull'); }
+  }
+}
+function addFeed(e){ e.t=Date.now(); S.feed.unshift(e); if(S.feed.length>150) S.feed.pop(); if(view!=='sig') unseen++; }
+
+// ═══════════ ДАНІ: WS + REST ═══════════
+function setSt(cls, txt){ $('dot').className='dot '+cls; $('stxt').textContent=txt; }
+let wsIdx=0;
+async function connect(){
+  setSt('','Підключення…');
+  try{ await ready(); }catch(e){ setSt('err','OKX недоступний'); setTimeout(connect,10000); return; }
+  seed();
+  openWs();
+}
+function openWs(){
+  if(wsIdx>=OKX.wsPub.length){ startRest(); return; }
+  const ws=new WebSocket(OKX.wsPub[wsIdx]); S.ws=ws;
+  let ok=false, got=false, pingT=null;
+  const ct=setTimeout(()=>{ if(!ok) ws.close(); },6000);
+  ws.onopen=()=>{
+    ok=true; clearTimeout(ct);
+    const ids=Object.values(OKX.inst);
+    for(let i=0;i<ids.length;i+=100) ws.send(JSON.stringify({op:'subscribe',args:ids.slice(i,i+100).map(id=>({channel:'tickers',instId:id}))}));
+    pingT=setInterval(()=>{try{ws.send('ping');}catch(e){}},20000);
+    setTimeout(()=>{ if(!got){ ws.close(); startRest(); } },10000);
+  };
+  ws.onmessage=e=>{
+    if(e.data==='pong') return;
+    let m; try{m=JSON.parse(e.data);}catch(x){return;}
+    if(!m.data) return;
+    if(!got){ got=true; stopRest(); setSt('live','LIVE · '+Object.keys(OKX.inst).length+' пар'); }
+    S.lastMsg=Date.now();
+    m.data.forEach(t=>S.tick[sym2(t.instId)]=t);
+  };
+  ws.onerror=()=>{};
+  ws.onclose=()=>{ clearTimeout(ct); clearInterval(pingT);
+    if(!ok){ wsIdx++; openWs(); } else if(!S.rest){ setSt('err','Перепідключення…'); setTimeout(()=>{wsIdx=0;openWs();},3000); } };
+}
+setInterval(()=>{ if(!S.rest && S.ws && S.ws.readyState===1 && S.lastMsg && Date.now()-S.lastMsg>20000){ S.lastMsg=0; try{S.ws.close();}catch(e){} } },5000);
+function stopRest(){ if(S.rest){ clearInterval(S.rest); S.rest=null; } }
+function startRest(){
+  if(S.rest) return;
+  const poll=async()=>{
+    try{
+      const d=await api('/api/v5/market/tickers?instType=SWAP');
+      d.forEach(t=>{ if(/-USDT-SWAP$/.test(t.instId)) S.tick[sym2(t.instId)]=t; });
+      setSt('live','LIVE · REST · '+Object.keys(OKX.inst).length+' пар');
+    }catch(e){ setSt('err','Помилка підключення'); }
+  };
+  poll(); S.rest=setInterval(poll,4000);
+  setTimeout(()=>{ if(S.rest){ stopRest(); wsIdx=0; openWs(); } },120000);
+}
+// тіки обробляємо раз на секунду
+setInterval(()=>{
+  const b=S.tick; S.tick={}; const ks=Object.keys(b);
+  ks.forEach(s=>{ if(!OKX.inst[s]) return; const t=b[s], last=+t.last, o=+t.open24h; processTicker(s,last,(+t.volCcy24h)*last,o?(last-o)/o*100:0); });
+  if(ks.length) render();
+},1000);
+
+// історія при запуску — сигнали одразу
+let seedGen=0;
+async function seed(){
+  const gen=++seedGen, syms=Object.keys(OKX.inst), bar=$('prog'), fill=bar.firstElementChild;
+  bar.style.display='block';
+  const lim=Math.max(8,cfg.win+3);
+  for(let i=0;i<syms.length;i+=12){
+    if(gen!==seedGen) return;
+    await Promise.all(syms.slice(i,i+12).map(async s=>{
+      try{
+        const k=await candles(s,'1m',lim); if(gen!==seedGen) return;
+        const now=Date.now(), w=cfg.win*60000;
+        const pts=k.filter(c=>now-c.t<w+15000).map(c=>({t:c.t,p:c.o}));
+        S.hist[s]=[...pts,...(S.hist[s]||[])].sort((a,b)=>a.t-b.t);
+      }catch(e){}
+    }));
+    fill.style.width=Math.min(100,(i+12)/syms.length*100)+'%';
+  }
+  S.seedDone=true; bar.style.display='none';
+}
+
+// funding / OI / об'єм
+async function pollFunding(){
+  if(OKX.fundBulk!==false){
+    try{ const d=await api('/api/v5/public/funding-rate?instId=ANY'); OKX.fundBulk=true;
+         d.forEach(x=>{ if(/-USDT-SWAP$/.test(x.instId)) S.funding[sym2(x.instId)]=+x.fundingRate*100; }); return; }
+    catch(e){ OKX.fundBulk=false; }
+  }
+  for(const s of shownCoins.slice(0,20)){ try{ const d=await api('/api/v5/public/funding-rate?instId='+instOf(s)); if(d[0]) S.funding[s]=+d[0].fundingRate*100; }catch(e){} }
+}
+async function pollOI(){
+  try{ const d=await api('/api/v5/public/open-interest?instType=SWAP'), now=Date.now();
+    d.forEach(x=>{ if(!/-USDT-SWAP$/.test(x.instId)) return; const s=sym2(x.instId), a=(OKX.oiSnap[s]=OKX.oiSnap[s]||[]);
+      a.push({t:now,v:+x.oiUsd||+x.oiCcy}); while(a.length&&now-a[0].t>40*60000) a.shift(); });
+  }catch(e){}
+}
+setTimeout(()=>{pollFunding();pollOI();},4000); setInterval(pollFunding,60000); setInterval(pollOI,60000);
+
+const detPend=new Set();
+async function details(s){
+  const d=S.details[s], now=Date.now();
+  if(detPend.has(s)||(d&&now-d.ts<30000)) return;
+  detPend.add(s);
+  let volX=null, oi30=null;
+  try{
+    const k=await candles(s,'1m',60);
+    if(k.length>=20){ const last5=k.slice(-5).reduce((a,c)=>a+c.v,0)/5, prev=k.slice(0,-5), avg=prev.reduce((a,c)=>a+c.v,0)/prev.length; if(avg>0) volX=last5/avg; }
+  }catch(e){}
+  try{
+    const r=await api(`/api/v5/rubik/stat/contracts/open-interest-history?instId=${instOf(s)}&period=5m&limit=7`,true);
+    if(r.length>=2){ const a=+(r[r.length-1][3]||r[r.length-1][1]), b=+(r[0][3]||r[0][1]); if(a>0) oi30=(b-a)/a*100; }
+  }catch(e){
+    const a=OKX.oiSnap[s]; if(a&&a.length>1){ const old=a.find(x=>now-x.t<=31*60000)||a[0]; if(now-old.t>10*60000&&old.v>0) oi30=(a[a.length-1].v-old.v)/old.v*100; }
+  }
+  S.details[s]={ts:now,volX,oi30}; detPend.delete(s);
+}
+
+// ═══════════ ЖУРНАЛ ═══════════
+let journal=LS.get('journal',[]);
+const saveJ=()=>LS.set('journal',journal.slice(-1500));
+function addJournal(s,price,chg,reps){
+  const d=S.details[s]||{};
+  const e={s,t:Date.now(),price,chg,reps,volX:d.volX??null,oi30:d.oi30??null,funding:S.funding[s]??null,late:Date.now()-PAGE_START<90000,done:false};
+  journal.push(e); saveJ();
+  details(s).then(()=>{ const dd=S.details[s]; if(dd){ if(e.volX==null)e.volX=dd.volX; if(e.oi30==null)e.oi30=dd.oi30; saveJ(); } });
+}
+let finBusy=false;
+async function finalize(){
+  if(finBusy) return; finBusy=true;
+  const now=Date.now();
+  for(const e of journal){
+    if(e.done||now-e.t<61*60000) continue;
+    try{
+      let k=await candles(e.s,'1m',100,e.t+62*60000,true);
+      k=k.filter(c=>c.t>=e.t).slice(0,61); if(!k.length) continue;
+      const at=m=>{const c=k[Math.min(m,k.length)-1];return c?(c.c-e.price)/e.price*100:null;};
+      e.maxUp=(Math.max(...k.map(c=>c.h))-e.price)/e.price*100;
+      e.maxDn=(Math.min(...k.map(c=>c.l))-e.price)/e.price*100;
+      e.r15=at(15); e.r30=at(30); e.r60=at(60); e.done=true;
+    }catch(err){}
+  }
+  finBusy=false; saveJ(); if(view==='jr') renderJ();
+}
+setTimeout(finalize,6000); setInterval(finalize,60000);
+
+// ═══════════ ВІДОБРАЖЕННЯ ═══════════
+const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = (v,d=2) => v==null||isNaN(v) ? '<span class="dim">—</span>' : `<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${v.toFixed(d)}%</span>`;
+function fmtP(p){ if(!p) return '—'; if(p>=1000) return p.toLocaleString('en',{maximumFractionDigits:2}); if(p>=1) return p.toFixed(4); if(p>=0.001) return p.toFixed(6); return p.toFixed(8); }
+function fmtV(v){ return v>=1e9?(v/1e9).toFixed(1)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':Math.round(v)+''; }
+const hhmm = t => new Date(t).toTimeString().slice(0,5);
+function volXh(v){ if(v==null) return '<span class="dim">—</span>'; return `<span class="${v>=10?'neg':v>=3?'yel':'dim'}">${v>=10?'⚠ ':''}×${v.toFixed(1)}</span>`; }
+function fundH(f){ if(f==null) return '<span class="dim">—</span>'; return `<span class="${f>=0.05?'pos':f<0?'neg':'dim'}">${f>=0?'+':''}${f.toFixed(3)}%</span>`; }
+const repsOf = s => (S.episodes[s]||[]).filter(t=>Date.now()-t<3600000).length;
+
+let shownCoins=[];
+function render(){
+  const nb=$('n-sig'); nb.hidden=!unseen; nb.textContent=unseen;
+  const active=Object.keys(S.chg).filter(s=>S.chg[s]>=cfg.thr);
+  const nc=$('n-coins'); nc.hidden=!active.length; nc.textContent=active.length;
+  if(document.visibilityState!=='visible') return;
+  if(view==='sig') renderSig(); else if(view==='coins') renderCoins(active);
+}
+function renderSig(){
+  const el=$('sig-list');
+  if(!S.feed.length){ $('e-thr').textContent=cfg.thr+'%'; $('e-win').textContent=cfg.win+' хв'; return; }
+  el.innerHTML=S.feed.slice(0,80).map(e=>{
+    const isPull=e.type==='pull';
+    const sub=isPull?`ВІДКАТ від піку ${fmtP(e.pk)}`:`Памп за ${cfg.win} хв${e.reps>=2?` · <span class="org">⚠️ ×${e.reps} за годину</span>`:''}`;
+    return `<div class="sig ${isPull?'pull':''}" data-s="${esc(e.s)}">
+      <div><div class="nm">${esc(e.s)}</div><div class="sub">${sub}</div></div>
+      <div class="val num ${isPull?'org':'pos'}">${isPull?'↘ ':'+'}${Math.abs(e.chg).toFixed(2)}%<div class="tm">${hhmm(e.t)} · ${fmtP(e.price)}</div></div></div>`;
+  }).join('');
+}
+function renderCoins(active){
+  active.sort((a,b)=>S.chg[b]-S.chg[a]);
+  const faded=[...S.appeared].filter(s=>!active.includes(s)).sort((a,b)=>(S.lastSig[b]||0)-(S.lastSig[a]||0));
+  shownCoins=[...active,...faded].slice(0,40);
+  shownCoins.forEach(details);
+  const el=$('coin-list');
+  if(!shownCoins.length){ el.innerHTML='<div class="empty">Поки жодна монета не виросла до порогу '+cfg.thr+'%</div>'; return; }
+  el.innerHTML=shownCoins.map(s=>{
+    const p=S.prices[s], c=S.chg[s]||0, isA=c>=cfg.thr, en=S.entry[s], pk=S.peaks[s], d=S.details[s]||{}, r=repsOf(s);
+    const fp=pk?(p-pk)/pk*100:null;
+    return `<div class="card ${isA?'':'faded'}">
+      <div class="ch"><span class="nm">${esc(s)}</span><span class="q">/USDT</span>${r>=2?`<span class="rep">⚠️×${r}</span>`:''}<span class="big num">${pct(c)}</span></div>
+      <div class="grid num">
+        <div><small>Ціна</small><b>${fmtP(p)}</b></div>
+        <div><small>Від входу</small><b>${en?pct((p-en)/en*100):'—'}</b></div>
+        <div><small>Від піку</small><b class="${fp!=null&&fp<=-cfg.pull?'org':'dim'}">${fp==null?'—':(fp<=-cfg.pull?'↘ ':'')+fp.toFixed(2)+'%'}</b></div>
+        <div><small>Об'єм ×</small><b>${volXh(d.volX)}</b></div>
+        <div><small>Funding</small><b>${fundH(S.funding[s])}</b></div>
+        <div><small>OI 30хв</small><b>${pct(d.oi30,1)}</b></div>
+        <div><small>24h</small><b>${pct(S.chg24[s])}</b></div>
+        <div><small>Об'єм 24h</small><b class="dim">${fmtV(S.vol[s]||0)}</b></div>
+      </div>
+      <div class="acts"><button class="b-chart" data-chart="${esc(s)}">📈 Графік</button><a class="b-okx" href="${okxHref(s)}" target="_blank" rel="noopener">OKX ↗</a></div>
+    </div>`;
+  }).join('');
+}
+function renderJ(){
+  const done=journal.filter(e=>e.done&&!e.late), n=done.length;
+  const avg=k=>n?done.reduce((a,e)=>a+e[k],0)/n:0, share=f=>n?Math.round(done.filter(f).length/n*100)+'%':'—';
+  const tiles=[[journal.length,'Всього записів'],[n,'Перевірено через 60 хв'],[share(e=>e.r60<0),'Відкат через 60 хв','pos'],
+    [n?avg('maxDn').toFixed(1)+'%':'—','Сер. макс падіння','pos'],[n?'+'+avg('maxUp').toFixed(1)+'%':'—','Сер. макс ріст після','neg'],[share(e=>e.maxUp>=10),'Ріст ≥10% після','neg']];
+  $('jr-tiles').innerHTML=tiles.map(([v,l,c])=>`<div class="tile"><b class="num ${c||''}">${v}</b><small>${l}</small></div>`).join('');
+  const line=(l,a)=>{ if(!a.length) return `${l}: <span class="dim">ще немає даних</span>`;
+    const dn=Math.round(a.filter(e=>e.r60<0).length/a.length*100), up=a.reduce((x,e)=>x+e.maxUp,0)/a.length, big=Math.round(a.filter(e=>e.maxUp>=10).length/a.length*100);
+    return `${l} (<b>${a.length}</b>): відкат <b>${dn}%</b> · макс ріст <b>+${up.toFixed(1)}%</b> · ≥10% у <b class="${big>10?'neg':''}">${big}%</b>`; };
+  $('jr-groups').innerHTML=[line('Перший памп',done.filter(e=>e.reps<2)),line('⚠️ Повторний',done.filter(e=>e.reps>=2)),
+    line("Об'єм < ×10",done.filter(e=>e.volX!=null&&e.volX<10)),line("Об'єм ≥ ×10",done.filter(e=>e.volX!=null&&e.volX>=10)),
+    line('Funding ≥ 0.05%',done.filter(e=>e.funding!=null&&e.funding>=0.05))].join('<br>')+
+    '<br><span class="dim" style="font-size:12px">Перші 90 с після відкриття не враховуються. Висновки — після 50–100 записів.</span>';
+  $('jr-list').innerHTML=[...journal].reverse().slice(0,150).map(e=>{
+    const wait=Math.max(0,Math.ceil(61-(Date.now()-e.t)/60000));
+    return `<div class="jr" style="${e.late?'opacity:.45':''}">
+      <div class="top"><b>${esc(e.s)}</b><span class="pos num">+${e.chg.toFixed(2)}%</span>${e.reps>=2?`<span class="org">⚠️×${e.reps}</span>`:''}<span class="dim" style="margin-left:auto">${new Date(e.t).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'})} ${hhmm(e.t)}</span></div>
+      <div class="res num">${e.done?`<span>макс ↑ <b class="neg">+${e.maxUp.toFixed(1)}%</b></span><span>макс ↓ <b class="pos">${e.maxDn.toFixed(1)}%</b></span><span>через 60хв <b class="${e.r60<0?'pos':'neg'}">${e.r60>=0?'+':''}${e.r60.toFixed(1)}%</b></span>`:`<span class="dim">⏳ перевірка через ${wait} хв</span>`}
+      <span class="dim">об'єм ${volXh(e.volX)} · F ${fundH(e.funding)}</span></div></div>`;
+  }).join('')||'<div class="empty">Журнал порожній. Записи з\'являться з першими пампами.</div>';
+}
+setInterval(()=>{ if(view==='jr'&&document.visibilityState==='visible') renderJ(); },30000);
+
+// ═══════════ ГРАФІК ═══════════
+let chart=null, series=null, cws=null, cSym=null, cTf='1m';
+function openChart(s){
+  cSym=s; $('chart-title').textContent=s+'/USDT'; $('chart-okx').href=okxHref(s);
+  $('chart-sheet').classList.add('on'); loadChart();
+}
+async function loadChart(){
+  const box=$('chart'), msg=$('chart-msg');
+  if(cws){try{cws.close();}catch(e){} cws=null;}
+  if(chart){chart.remove();chart=null;}
+  msg.style.display='flex'; msg.textContent='⏳';
+  try{
+    if(typeof LightweightCharts==='undefined') throw new Error('бібліотека графіків');
+    const k=await candles(cSym,cTf,300);
+    msg.style.display='none';
+    const last=k[k.length-1]?.c||1, pr=last>=1000?2:last>=10?3:last>=1?4:last>=0.01?6:8;
+    chart=LightweightCharts.createChart(box,{width:box.clientWidth,height:box.clientHeight,
+      layout:{background:{color:'#0c0c0c'},textColor:'#aaa'},grid:{vertLines:{color:'#1a1a1a'},horzLines:{color:'#1a1a1a'}},
+      rightPriceScale:{borderColor:'#222'},timeScale:{borderColor:'#222',timeVisible:true},crosshair:{mode:0}});
+    series=chart.addCandlestickSeries({upColor:'#b6f23a',downColor:'#ff3d57',borderUpColor:'#b6f23a',borderDownColor:'#ff3d57',wickUpColor:'#b6f23a',wickDownColor:'#ff3d57',
+      priceFormat:{type:'price',precision:pr,minMove:Math.pow(10,-pr)}});
+    series.setData(k.map(c=>({time:Math.floor(c.t/1000),open:c.o,high:c.h,low:c.l,close:c.c})));
+    chart.timeScale().fitContent();
+    const ws=new WebSocket(OKX.wsBiz[0]); cws=ws; let pt;
+    ws.onopen=()=>{ ws.send(JSON.stringify({op:'subscribe',args:[{channel:'candle'+cTf,instId:instOf(cSym)}]})); pt=setInterval(()=>{try{ws.send('ping');}catch(e){}},20000); };
+    ws.onmessage=e=>{ if(e.data==='pong'||!series) return; try{ const m=JSON.parse(e.data); const c=m.data&&m.data[0]; if(!c) return;
+      series.update({time:Math.floor(+c[0]/1000),open:+c[1],high:+c[2],low:+c[3],close:+c[4]}); $('chart-title').textContent=`${cSym}/USDT  ${(+c[4]).toFixed(pr)}`; }catch(x){} };
+    ws.onclose=()=>clearInterval(pt);
+  }catch(e){ msg.style.display='flex'; msg.textContent='⚠ Не вдалось завантажити: '+e.message; }
+}
+new ResizeObserver(()=>{ if(chart){ const b=$('chart'); chart.applyOptions({width:b.clientWidth,height:b.clientHeight}); } }).observe($('chart'));
+function closeChart(){ $('chart-sheet').classList.remove('on'); if(cws){try{cws.close();}catch(e){} cws=null;} if(chart){chart.remove();chart=null;} }
+
+// ═══════════ ПОДІЇ ═══════════
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  view=b.dataset.v; document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
+  if(view==='sig') unseen=0;
+  if(view==='jr') renderJ(); else render();
+  document.querySelector('main').scrollTop=0;
+}));
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-chart]'); if(c){ openChart(c.dataset.chart); return; }
+  const sg=e.target.closest('.sig[data-s]'); if(sg){ openChart(sg.dataset.s); return; }
+  const cl=e.target.closest('[data-close]'); if(cl){ if(cl.dataset.close==='chart-sheet') closeChart(); else $(cl.dataset.close).classList.remove('on'); return; }
+  if(e.target.classList.contains('sheet')){ if(e.target.id==='chart-sheet') closeChart(); else e.target.classList.remove('on'); }
+});
+$('tfs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
+  $('tfs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); cTf=b.dataset.tf; loadChart(); });
+$('gear').addEventListener('click',()=>{
+  $('c-thr').value=cfg.thr; $('c-win').value=cfg.win; $('c-pull').value=cfg.pull; $('c-sound').checked=cfg.sound;
+  $('c-vib').checked=cfg.vib; $('c-wake').checked=cfg.wake; $('c-open').value=cfg.open; $('set-sheet').classList.add('on'); });
+['c-thr','c-win','c-pull','c-sound','c-vib','c-wake','c-open'].forEach(id=>$(id).addEventListener('change',()=>{
+  const oldWin=cfg.win;
+  cfg.thr=parseFloat($('c-thr').value)||3; cfg.win=parseInt($('c-win').value)||5; cfg.pull=parseFloat($('c-pull').value)||1.5;
+  cfg.sound=$('c-sound').checked; cfg.vib=$('c-vib').checked; cfg.wake=$('c-wake').checked; cfg.open=$('c-open').value;
+  saveCfg(); applyWake();
+  if(cfg.win!==oldWin){ S.hist={}; S.chg={}; seed(); }
+  render();
+}));
+$('t-sound').addEventListener('click',()=>notify('pump'));
+$('t-okx').addEventListener('click',()=>{ location.href=okxHref('BTC'); });
+$('jr-clear').addEventListener('click',()=>{ const b=$('jr-clear'); if(b.dataset.sure){ journal=[]; saveJ(); renderJ(); b.textContent='✕ Очистити'; delete b.dataset.sure; } else { b.dataset.sure=1; b.textContent='Точно? Натисни ще раз'; setTimeout(()=>{b.textContent='✕ Очистити';delete b.dataset.sure;},4000); } });
+$('jr-copy').addEventListener('click',async()=>{
+  const f=v=>v==null?'':String(+(+v).toFixed(4)).replace('.',',');
+  const csv='time;symbol;signal;price;repeat;vol_x;funding;oi30;max_up;max_down;r15;r30;r60\n'+journal.map(e=>[new Date(e.t).toLocaleString('uk-UA'),e.s,f(e.chg),f(e.price),e.reps,f(e.volX),f(e.funding),f(e.oi30),f(e.maxUp),f(e.maxDn),f(e.r15),f(e.r30),f(e.r60)].join(';')).join('\n');
+  try{ await navigator.clipboard.writeText(csv); $('jr-copy').textContent='✓ Скопійовано'; }catch(e){ $('jr-copy').textContent='Не вдалось'; }
+  setTimeout(()=>$('jr-copy').textContent='📋 Копіювати CSV',2500);
+});
+
+applyWake();
+connect();
+}
+</script>
+</body>
+</html>
