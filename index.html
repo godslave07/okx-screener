@@ -137,8 +137,8 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
   <div class="row"><label>Звук</label><input type="checkbox" id="c-sound"></div>
   <div class="row"><label>Вібрація</label><input type="checkbox" id="c-vib"></div>
   <div class="row"><label>Не гасити екран<small>Поки скринер відкритий</small></label><input type="checkbox" id="c-wake"></div>
-  <div class="row"><label>Як відкривати OKX<small>«Відкрити додаток» працює завжди (назва монети копіюється для пошуку). Варіанти «монета» — спроба відкрити одразу потрібну пару</small></label>
-    <select id="c-open" style="width:150px"><option value="launch">Відкрити додаток</option><option value="intent">Додаток: монета (1)</option><option value="myokx">Додаток: монета (2)</option><option value="scheme">Додаток: монета (3)</option><option value="https">Сайт OKX</option></select></div>
+  <div class="row"><label>Як відкривати OKX<small>Назва монети копіюється — в OKX встав її в пошук. Варіанти «монета» — спроба відкрити одразу потрібну пару</small></label>
+    <select id="c-open" style="width:150px"><option value="okx">Додаток OKX (A)</option><option value="okex">Додаток OKX (B)</option><option value="scheme">Додаток: монета (C)</option><option value="intent">Додаток: монета (D)</option><option value="myokx">Додаток: монета (E)</option><option value="https">Сайт OKX</option></select></div>
   <button class="test" id="t-sound">▶ Тест сигналу</button>
   <button class="test" id="t-okx">↗ Тест: відкрити BTC в OKX</button>
   <p class="dim" style="font-size:12px;margin-top:12px;line-height:1.5">Поки екран вимкнений або браузер згорнутий, сторінка засинає і сигнали не ловляться.</p>
@@ -159,8 +159,8 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
 const $ = id => document.getElementById(id);
 const LS = {get(k,d){try{const v=localStorage.getItem('okxm_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
             set(k,v){try{localStorage.setItem('okxm_'+k,JSON.stringify(v));}catch(e){}}};
-const cfg = Object.assign({thr:3, win:5, pull:1.5, sound:true, vib:true, wake:false, open:'launch'}, LS.get('cfg',{}));
-if(!cfg.v2){ cfg.open='launch'; cfg.v2=1; }
+const cfg = Object.assign({thr:3, win:5, pull:1.5, sound:true, vib:true, wake:false, open:'okx'}, LS.get('cfg',{}));
+if(!cfg.v3){ cfg.open='okx'; cfg.v3=1; }
 const saveCfg = () => LS.set('cfg', cfg);
 
 // ═══════════ OKX API ═══════════
@@ -210,7 +210,7 @@ async function candles(s, bar, limit, after, hist){
 
 // ═══════════ СТАН ═══════════
 const S = {prices:{}, hist:{}, chg:{}, chg24:{}, vol:{}, entry:{}, peaks:{}, pullFired:{}, lastSig:{}, episodes:{},
-           cool:{}, appeared:new Set(), details:{}, funding:{}, feed:[], seedDone:false, ws:null, rest:null, tick:{}};
+           cool:{}, appeared:new Set(), details:{}, funding:{}, feed:[], seedDone:false, ws:null, rest:null, tick:{}, wsGen:0, restSince:0};
 const PAGE_START = Date.now();
 let view='sig', unseen=0;
 
@@ -245,8 +245,9 @@ function okxHref(s){
     case 'https':  return 'https://www.okx.com/trade-swap/'+low;
     case 'intent': return 'intent://www.okx.com/trade-swap/'+low+'#Intent;scheme=https;package='+PKG+';end';
     case 'myokx':  return 'intent://my.okx.com/trade-swap/'+low+'#Intent;scheme=https;package='+PKG+';end';
-    case 'scheme': return 'intent://trade?instId='+id+'#Intent;scheme=okx;package='+PKG+';end';
-    default:       return 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+PKG+';end';
+    case 'scheme': return 'okx://trade?instId='+id;
+    case 'okex':   return 'okex://';
+    default:       return 'okx://';   // своя схема додатку OKX — відкриває додаток без Play Маркету
   }
 }
 // у режимі «Відкрити додаток» назва монети копіюється — в OKX лишається вставити в пошук
@@ -297,12 +298,13 @@ function setLive(mode){ S.live=mode; $('dot').className='dot live'; const n=Obje
 let wsIdx=0;
 async function connect(){
   setSt('','Підключення…');
-  try{ await ready(); }catch(e){ setSt('err','OKX недоступний'); setTimeout(connect,10000); return; }
+  try{ await ready(); }catch(e){ setSt('err','OKX недоступний · повторюю…'); setTimeout(connect,10000); return; }
   seed();
   openWs();
 }
 function openWs(){
   if(wsIdx>=OKX.wsPub.length){ startRest(); return; }
+  const gen=++S.wsGen;                       // старі з'єднання більше нічого не запускають
   const ws=new WebSocket(OKX.wsPub[wsIdx]); S.ws=ws;
   let ok=false, got=false, pingT=null;
   const ct=setTimeout(()=>{ if(!ok) ws.close(); },6000);
@@ -311,7 +313,7 @@ function openWs(){
     const ids=Object.values(OKX.inst);
     for(let i=0;i<ids.length;i+=100) ws.send(JSON.stringify({op:'subscribe',args:ids.slice(i,i+100).map(id=>({channel:'tickers',instId:id}))}));
     pingT=setInterval(()=>{try{ws.send('ping');}catch(e){}},20000);
-    setTimeout(()=>{ if(!got){ ws.close(); startRest(); } },10000);
+    setTimeout(()=>{ if(!got && gen===S.wsGen){ ws.close(); startRest(); } },10000);
   };
   ws.onmessage=e=>{
     if(e.data==='pong') return;
@@ -323,21 +325,37 @@ function openWs(){
   };
   ws.onerror=()=>{};
   ws.onclose=()=>{ clearTimeout(ct); clearInterval(pingT);
-    if(!ok){ wsIdx++; openWs(); } else if(!S.rest){ setSt('err','Перепідключення…'); setTimeout(()=>{wsIdx=0;openWs();},3000); } };
+    if(gen!==S.wsGen) return;
+    if(!ok){ wsIdx++; openWs(); } else if(!S.rest){ setSt('err','Перепідключення…'); setTimeout(()=>{ if(gen===S.wsGen){wsIdx=0;openWs();} },3000); } };
 }
-setInterval(()=>{ if(!S.rest && S.ws && S.ws.readyState===1 && S.lastMsg && Date.now()-S.lastMsg>20000){ S.lastMsg=0; try{S.ws.close();}catch(e){} } },5000);
+// Повне перепідключення з нуля
+function reconnect(){
+  stopRest(); const old=S.ws; S.ws=null; wsIdx=0;
+  openWs();                                  // новий gen — старе з'єднання ігнорується
+  try{ old&&old.close(); }catch(e){}
+}
+// Сторож: даних немає 20 с — перепідключаємось; на REST — щохвилини пробуємо повернутись на WebSocket
+setInterval(()=>{
+  if(document.visibilityState!=='visible') return;
+  const now=Date.now(), silent=!S.lastMsg||now-S.lastMsg>20000;
+  if(S.rest){ if(now-S.restSince>60000) reconnect(); }
+  else if(silent && S.ws && S.ws.readyState!==0) reconnect();
+},5000);
+// Повернувся в додаток або з'явилась мережа — перевіряємо з'єднання
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && OKX.ready && (!S.lastMsg||Date.now()-S.lastMsg>10000)){ setSt('','Перепідключення…'); reconnect(); } });
+addEventListener('online',()=>{ if(OKX.ready){ setSt('','Перепідключення…'); reconnect(); } });
 function stopRest(){ if(S.rest){ clearInterval(S.rest); S.rest=null; } }
 function startRest(){
   if(S.rest) return;
+  S.restSince=Date.now();
   const poll=async()=>{
     try{
       const d=await api('/api/v5/market/tickers?instType=SWAP');
       d.forEach(t=>{ if(/-USDT-SWAP$/.test(t.instId)) S.tick[sym2(t.instId)]=t; });
-      setLive('LIVE · REST');
-    }catch(e){ setSt('err','Помилка підключення'); }
+      S.lastMsg=Date.now(); setLive('LIVE · REST');
+    }catch(e){ setSt('err','Помилка підключення · повторюю…'); }
   };
   poll(); S.rest=setInterval(poll,4000);
-  setTimeout(()=>{ if(S.rest){ stopRest(); wsIdx=0; openWs(); } },120000);
 }
 // тіки обробляємо раз на секунду
 setInterval(()=>{
