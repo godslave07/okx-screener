@@ -137,8 +137,8 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
   <div class="row"><label>Звук</label><input type="checkbox" id="c-sound"></div>
   <div class="row"><label>Вібрація</label><input type="checkbox" id="c-vib"></div>
   <div class="row"><label>Не гасити екран<small>Поки скринер відкритий</small></label><input type="checkbox" id="c-wake"></div>
-  <div class="row"><label>Як відкривати OKX<small>Якщо не відкривається додаток — спробуй інший спосіб</small></label>
-    <select id="c-open"><option value="intent">Додаток</option><option value="https">Посилання</option></select></div>
+  <div class="row"><label>Як відкривати OKX<small>«Відкрити додаток» працює завжди (назва монети копіюється для пошуку). Варіанти «монета» — спроба відкрити одразу потрібну пару</small></label>
+    <select id="c-open" style="width:150px"><option value="launch">Відкрити додаток</option><option value="intent">Додаток: монета (1)</option><option value="myokx">Додаток: монета (2)</option><option value="scheme">Додаток: монета (3)</option><option value="https">Сайт OKX</option></select></div>
   <button class="test" id="t-sound">▶ Тест сигналу</button>
   <button class="test" id="t-okx">↗ Тест: відкрити BTC в OKX</button>
   <p class="dim" style="font-size:12px;margin-top:12px;line-height:1.5">Поки екран вимкнений або браузер згорнутий, сторінка засинає і сигнали не ловляться.</p>
@@ -159,7 +159,8 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
 const $ = id => document.getElementById(id);
 const LS = {get(k,d){try{const v=localStorage.getItem('okxm_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
             set(k,v){try{localStorage.setItem('okxm_'+k,JSON.stringify(v));}catch(e){}}};
-const cfg = Object.assign({thr:3, win:5, pull:1.5, sound:true, vib:true, wake:false, open:'intent'}, LS.get('cfg',{}));
+const cfg = Object.assign({thr:3, win:5, pull:1.5, sound:true, vib:true, wake:false, open:'launch'}, LS.get('cfg',{}));
+if(!cfg.v2){ cfg.open='launch'; cfg.v2=1; }
 const saveCfg = () => LS.set('cfg', cfg);
 
 // ═══════════ OKX API ═══════════
@@ -237,11 +238,24 @@ async function applyWake(){
 document.addEventListener('visibilitychange',()=>{ applyWake(); if(document.visibilityState==='visible') render(); });
 
 // ═══════════ ПОСИЛАННЯ НА ДОДАТОК OKX ═══════════
+const PKG='com.okinc.okex.gp';
 function okxHref(s){
-  const path='www.okx.com/trade-swap/'+instOf(s).toLowerCase();
-  if(cfg.open==='https') return 'https://'+path;
-  return 'intent://'+path+'#Intent;scheme=https;package=com.okinc.okex.gp;S.browser_fallback_url='+encodeURIComponent('https://'+path)+';end';
+  const id=instOf(s), low=id.toLowerCase();
+  switch(cfg.open){
+    case 'https':  return 'https://www.okx.com/trade-swap/'+low;
+    case 'intent': return 'intent://www.okx.com/trade-swap/'+low+'#Intent;scheme=https;package='+PKG+';end';
+    case 'myokx':  return 'intent://my.okx.com/trade-swap/'+low+'#Intent;scheme=https;package='+PKG+';end';
+    case 'scheme': return 'intent://trade?instId='+id+'#Intent;scheme=okx;package='+PKG+';end';
+    default:       return 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package='+PKG+';end';
+  }
 }
+// у режимі «Відкрити додаток» назва монети копіюється — в OKX лишається вставити в пошук
+function toast(t){ let el=$('toast'); if(!el){ el=document.createElement('div'); el.id='toast';
+  el.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#b6f23a;color:#000;font-weight:700;padding:10px 16px;border-radius:10px;z-index:99';
+  document.body.appendChild(el); } el.textContent=t; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>el.style.display='none',2500); }
+document.addEventListener('click',e=>{ const a=e.target.closest('a.b-okx,#chart-okx'); if(!a) return;
+  const s=a.dataset.s||cSym; if(!s) return;
+  try{ navigator.clipboard.writeText(s); toast(s+' скопійовано'); }catch(x){} },true);
 
 // ═══════════ ЛОГІКА СИГНАЛІВ ═══════════
 function processTicker(s, price, vol, c24){
@@ -469,7 +483,7 @@ function renderCoins(active){
         <div><small>24h</small><b>${pct(S.chg24[s])}</b></div>
         <div><small>Об'єм 24h</small><b class="dim">${fmtV(S.vol[s]||0)}</b></div>
       </div>
-      <div class="acts"><button class="b-chart" data-chart="${esc(s)}">📈 Графік</button><a class="b-okx" href="${okxHref(s)}" target="_blank" rel="noopener">OKX ↗</a></div>
+      <div class="acts"><button class="b-chart" data-chart="${esc(s)}">📈 Графік</button><a class="b-okx" data-s="${esc(s)}" href="${okxHref(s)}">OKX ↗</a></div>
     </div>`;
   }).join('');
 }
