@@ -110,7 +110,7 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
   <button class="gear" id="gear" aria-label="Налаштування">⚙</button>
 </header>
 <div id="prog"><i></i></div>
-<button id="unlock">🔔 Натисни, щоб увімкнути звук і вібрацію</button>
+<button id="unlock">🔔 Був сигнал — торкнись екрана, щоб чути звук</button>
 
 <main>
   <section class="view on" id="v-sig"><div id="sig-list"><div class="empty">Очікую сигналів…<br>Памп від <b class="yel" id="e-thr">3%</b> за <b class="yel" id="e-win">5 хв</b></div></div></section>
@@ -220,12 +220,13 @@ function ping(off,f){ const c=audio(),o=c.createOscillator(),g=c.createGain(); o
   o.frequency.value=f; const t=c.currentTime+off; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.5,t+.01);
   g.gain.exponentialRampToValueAtTime(.001,t+.5); o.start(t); o.stop(t+.55); }
 function notify(kind){
+  if(!unlocked && (cfg.sound||cfg.vib)) unlockBtn.style.display='block';
   try{ if(cfg.sound){ if(kind==='pull'){ping(0,660);ping(.2,520);} else {ping(0,1046); if(kind==='big'){ping(.15,1318);ping(.3,1568);}} } }catch(e){}
   try{ if(cfg.vib && navigator.vibrate) navigator.vibrate(kind==='pull'?[80,60,80]:kind==='big'?[300,100,300]:[200]); }catch(e){}
 }
-const unlockBtn=$('unlock');
-if(cfg.sound||cfg.vib) unlockBtn.style.display='block';
-document.addEventListener('pointerdown',()=>{ try{audio();}catch(e){} unlockBtn.style.display='none'; },{once:true});
+// Браузер дозволяє звук і вібрацію лише після першого дотику до сторінки
+const unlockBtn=$('unlock'); let unlocked=false;
+document.addEventListener('pointerdown',()=>{ unlocked=true; try{audio();}catch(e){} unlockBtn.style.display='none'; },{once:true});
 let wakeLock=null;
 async function applyWake(){
   try{
