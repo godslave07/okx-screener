@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <title>OKX Screener</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Cpath d='M12 44 L24 30 L32 36 L50 16' stroke='%23b6f23a' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#000;--panel:#0c0c0c;--card:#111;--line:#222;--ink:#fff;--txt:#d6d6d6;--dim:#777;--lime:#b6f23a;--yel:#ffd400;--org:#ff9100;--red:#ff3d57;
@@ -561,6 +563,7 @@ $('jr-copy').addEventListener('click',async()=>{
 
 applyWake();
 connect();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
