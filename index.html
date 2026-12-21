@@ -422,6 +422,7 @@ async function details(s){
   }catch(e){
     const a=OKX.oiSnap[s]; if(a&&a.length>1){ const old=a.find(x=>now-x.t<=31*60000)||a[0]; if(now-old.t>10*60000&&old.v>0) oi30=(a[a.length-1].v-old.v)/old.v*100; }
   }
+  try{ kk=await candles(s,'5m',48); }catch(e){}   // для міні-графіка: 5-хвилинні свічки за 4 години
   S.details[s]={ts:now,volX,oi30,k:kk}; detPend.delete(s);
   if(view==='sig') drawMinis();
 }
@@ -487,7 +488,7 @@ function renderSig(){
   }).join('');
   drawMinis();
 }
-// ─── Міні-графік у картці сигналу: хвилинні свічки за годину, лінія — момент сигналу ───
+// ─── Міні-графік у картці сигналу: 5-хвилинні свічки за 4 години, лінія — момент сигналу ───
 const MINI_N=20;
 function drawMinis(){
   document.querySelectorAll('canvas[data-mini]').forEach(cv=>{
@@ -505,7 +506,7 @@ function drawMini(cv,k,sigT){
     c.beginPath(); c.moveTo(cx,y(x.h)); c.lineTo(cx,y(x.l)); c.lineWidth=1; c.stroke();
     const t=y(Math.max(x.o,x.c)), b=y(Math.min(x.o,x.c)); c.fillRect(cx-bw/2,t,bw,Math.max(1,b-t));
   });
-  const t0=k[0].t, t1=k[k.length-1].t+60000;
+  const t0=k[0].t, t1=k[k.length-1].t+300000;
   if(sigT>=t0&&sigT<=t1){ const sx=(sigT-t0)/(t1-t0)*W; c.strokeStyle='#ffd400'; c.setLineDash([3,3]); c.lineWidth=1;
     c.beginPath(); c.moveTo(sx,0); c.lineTo(sx,H); c.stroke(); c.setLineDash([]); }
 }
