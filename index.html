@@ -38,6 +38,9 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 9
 /* signals */
 .sig{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--lime);border-radius:10px;padding:11px 12px;margin-bottom:8px}
 .sig.pull{border-left-color:var(--org)}
+.sig{flex-wrap:wrap}
+.sig .vx{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;background:#1d1d1d;font-family:var(--mono);font-size:12px}
+.sig canvas{display:block;width:100%;height:74px;margin-top:8px;flex-basis:100%}
 .sig .nm{font-weight:800;color:var(--ink);font-size:16px}
 .sig .sub{font-size:12px;color:var(--dim)}
 .sig .val{margin-left:auto;text-align:right;font-weight:800;font-size:17px}
@@ -222,7 +225,7 @@ function ping(off,f){ const c=audio(),o=c.createOscillator(),g=c.createGain(); o
   g.gain.exponentialRampToValueAtTime(.001,t+.5); o.start(t); o.stop(t+.55); }
 function notify(kind){
   if(!unlocked && (cfg.sound||cfg.vib)) unlockBtn.style.display='block';
-  try{ if(cfg.sound){ if(kind==='pull'){ping(0,660);ping(.2,520);} else {ping(0,1046); if(kind==='big'){ping(.15,1318);ping(.3,1568);}} } }catch(e){}
+  try{ if(cfg.sound && unlocked){ if(kind==='pull'){ping(0,660);ping(.2,520);} else {ping(0,1046); if(kind==='big'){ping(.15,1318);ping(.3,1568);}} } }catch(e){}
   try{ if(cfg.vib && navigator.vibrate) navigator.vibrate(kind==='pull'?[80,60,80]:kind==='big'?[300,100,300]:[200]); }catch(e){}
 }
 // Браузер дозволяє звук і вібрацію лише після першого дотику до сторінки
@@ -408,9 +411,9 @@ async function details(s){
   const d=S.details[s], now=Date.now();
   if(detPend.has(s)||(d&&now-d.ts<30000)) return;
   detPend.add(s);
-  let volX=null, oi30=null;
+  let volX=null, oi30=null, kk=null;
   try{
-    const k=await candles(s,'1m',60);
+    const k=await candles(s,'1m',60); kk=k;
     if(k.length>=20){ const last5=k.slice(-5).reduce((a,c)=>a+c.v,0)/5, prev=k.slice(0,-5), avg=prev.reduce((a,c)=>a+c.v,0)/prev.length; if(avg>0) volX=last5/avg; }
   }catch(e){}
   try{
@@ -419,7 +422,8 @@ async function details(s){
   }catch(e){
     const a=OKX.oiSnap[s]; if(a&&a.length>1){ const old=a.find(x=>now-x.t<=31*60000)||a[0]; if(now-old.t>10*60000&&old.v>0) oi30=(a[a.length-1].v-old.v)/old.v*100; }
   }
-  S.details[s]={ts:now,volX,oi30}; detPend.delete(s);
+  S.details[s]={ts:now,volX,oi30,k:kk}; detPend.delete(s);
+  if(view==='sig') drawMinis();
 }
 
 // ═══════════ ЖУРНАЛ ═══════════
@@ -471,13 +475,39 @@ function render(){
 function renderSig(){
   const el=$('sig-list');
   if(!S.feed.length){ $('e-thr').textContent=cfg.thr+'%'; $('e-win').textContent=cfg.win+' хв'; return; }
-  el.innerHTML=S.feed.slice(0,80).map(e=>{
-    const isPull=e.type==='pull';
+  const feed=S.feed.slice(0,80);
+  [...new Set(feed.slice(0,MINI_N).map(e=>e.s))].forEach(details);
+  el.innerHTML=feed.map((e,i)=>{
+    const isPull=e.type==='pull', d=S.details[e.s]||{};
     const sub=isPull?`ВІДКАТ від піку ${fmtP(e.pk)}`:`Памп за ${cfg.win} хв${e.reps>=2?` · <span class="org">⚠️ ×${e.reps} за годину</span>`:''}`;
     return `<div class="sig ${isPull?'pull':''}" data-s="${esc(e.s)}">
-      <div><div class="nm">${esc(e.s)}</div><div class="sub">${sub}</div></div>
-      <div class="val num ${isPull?'org':'pos'}">${isPull?'↘ ':'+'}${Math.abs(e.chg).toFixed(2)}%<div class="tm">${hhmm(e.t)} · ${fmtP(e.price)}</div></div></div>`;
+      <div><div class="nm">${esc(e.s)}<span class="vx"><span class="dim">об'єм </span>${volXh(d.volX)}</span></div><div class="sub">${sub}</div></div>
+      <div class="val num ${isPull?'org':'pos'}">${isPull?'↘ ':'+'}${Math.abs(e.chg).toFixed(2)}%<div class="tm">${hhmm(e.t)} · ${fmtP(e.price)}</div></div>
+      ${i<MINI_N?`<canvas data-mini="${esc(e.s)}" data-t="${e.t}"></canvas>`:''}</div>`;
   }).join('');
+  drawMinis();
+}
+// ─── Міні-графік у картці сигналу: хвилинні свічки за годину, лінія — момент сигналу ───
+const MINI_N=20;
+function drawMinis(){
+  document.querySelectorAll('canvas[data-mini]').forEach(cv=>{
+    const d=S.details[cv.dataset.mini]; if(!d||!d.k||d.k.length<2) return;
+    drawMini(cv,d.k,+cv.dataset.t);
+  });
+}
+function drawMini(cv,k,sigT){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W) return;
+  cv.width=W*dpr; cv.height=H*dpr; const c=cv.getContext('2d'); c.scale(dpr,dpr);
+  const lo=Math.min(...k.map(x=>x.l)), hi=Math.max(...k.map(x=>x.h)), rg=(hi-lo)||hi*0.001;
+  const y=v=>H-3-(v-lo)/rg*(H-6), step=W/k.length, bw=Math.max(1,step*0.6);
+  k.forEach((x,i)=>{
+    const cx=i*step+step/2, up=x.c>=x.o; c.strokeStyle=c.fillStyle=up?'#b6f23a':'#ff3d57';
+    c.beginPath(); c.moveTo(cx,y(x.h)); c.lineTo(cx,y(x.l)); c.lineWidth=1; c.stroke();
+    const t=y(Math.max(x.o,x.c)), b=y(Math.min(x.o,x.c)); c.fillRect(cx-bw/2,t,bw,Math.max(1,b-t));
+  });
+  const t0=k[0].t, t1=k[k.length-1].t+60000;
+  if(sigT>=t0&&sigT<=t1){ const sx=(sigT-t0)/(t1-t0)*W; c.strokeStyle='#ffd400'; c.setLineDash([3,3]); c.lineWidth=1;
+    c.beginPath(); c.moveTo(sx,0); c.lineTo(sx,H); c.stroke(); c.setLineDash([]); }
 }
 function renderCoins(active){
   active.sort((a,b)=>S.chg[b]-S.chg[a]);
