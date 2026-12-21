@@ -136,7 +136,7 @@ nav .cnt{font-size:10px;background:var(--yel);color:#000;border-radius:8px;paddi
   <h3>Налаштування <button data-close="set-sheet">✕</button></h3>
   <div class="row"><label>Поріг пампу, %<small>Сигнал, коли ціна виросла на стільки</small></label><input type="number" id="c-thr" step="0.5" min="0.5" inputmode="decimal"></div>
   <div class="row"><label>Вікно, хв<small>За який час рахувати ріст</small></label><select id="c-win"><option>1</option><option>3</option><option>5</option><option>10</option><option>15</option><option>30</option></select></div>
-  <div class="row"><label>Відкат від піку, %<small>Помаранчевий сигнал «ВІДКАТ»</small></label><input type="number" id="c-pull" step="0.5" min="0.3" inputmode="decimal"></div>
+  <div class="row"><label>Відкат від піку, %<small>Підсвічує «Від піку» помаранчевим у картці монети</small></label><input type="number" id="c-pull" step="0.5" min="0.3" inputmode="decimal"></div>
   <div class="row"><label>Звук</label><input type="checkbox" id="c-sound"></div>
   <div class="row"><label>Вібрація</label><input type="checkbox" id="c-vib"></div>
   <div class="row"><label>Не гасити екран<small>Поки скринер відкритий</small></label><input type="checkbox" id="c-wake"></div>
@@ -288,7 +288,7 @@ function processTicker(s, price, vol, c24){
   if(S.lastSig[s] && now-S.lastSig[s]<3600000){
     if(!S.peaks[s]||price>S.peaks[s]) S.peaks[s]=price;
     const pk=S.peaks[s], fp=(price-pk)/pk*100, fired=S.pullFired[s];
-    if(fp<=-cfg.pull && (!fired||pk>fired*1.01)){ S.pullFired[s]=pk; addFeed({type:'pull', s, chg:fp, price, pk}); notify('pull'); }
+    if(fp<=-cfg.pull && (!fired||pk>fired*1.01)){ S.pullFired[s]=pk; }  // відкат лише позначається в картці монети, окремого сигналу немає
   }
 }
 function addFeed(e){ e.t=Date.now(); S.feed.unshift(e); if(S.feed.length>150) S.feed.pop(); if(view!=='sig') unseen++; }
