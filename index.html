@@ -42,7 +42,7 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 9
 .sig .vx{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;background:#1d1d1d;font-family:var(--mono);font-size:12px}
 .sig canvas{display:block;width:100%;height:84px;margin-top:8px;flex-basis:100%}
 .sig .big{font-size:22px;font-weight:800}
-.sig .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;flex-basis:100%;margin-top:8px}
+.sig .stats{display:flex;gap:14px;margin-left:auto;margin-right:12px;text-align:right}
 .sig .stats div{display:flex;flex-direction:column}
 .sig .stats small{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
 .sig .stats b{font-size:14px;font-weight:700}
@@ -494,13 +494,12 @@ function renderSig(){
     const d=S.details[c]||{}, p=S.prices[c], ch=S.chg[c]||0, isA=ch>=cfg.thr, r=repsOf(c), e=last[c], en=S.entry[c];
     return `<div class="sig ${isA?'':'faded'}" data-s="${esc(c)}">
       <div><div class="nm">${esc(c)}${r>=2?` <span class="org" style="font-size:13px">⚠️×${r}</span>`:''}</div>
-        <div class="sub">сигнал ${hhmm(e.t)} · +${e.chg.toFixed(2)}%</div></div>
-      <div class="val num"><span class="big">${pct(ch)}</span><div class="tm">${cfg.win} хв · ${fmtP(p)}</div></div>
+        <div class="sub">${hhmm(e.t)} · +${e.chg.toFixed(1)}%</div></div>
       <div class="stats num">
-        <div><small>Об'єм ×</small><b>${volXh(d.volX)}</b></div>
-        <div><small>Об'єм 24h</small><b>${fmtV(S.vol[c]||0)}</b></div>
-        <div><small>Капіталізація</small><b>${fmtMcap(MC[c])}</b></div>
+        <div><small>Об'єм</small><b>${volXh(d.volX)}</b></div>
+        <div><small>Кап.</small><b>${fmtMcap(MC[c])}</b></div>
       </div>
+      <div class="val num" style="margin-left:0"><span class="big">${pct(ch)}</span><div class="tm">${fmtP(p)}</div></div>
       ${i<MINI_N?`<canvas data-mini="${esc(c)}" data-t="${e.t}"></canvas>`:''}</div>`;
   }).join('');
   drawMinis();
