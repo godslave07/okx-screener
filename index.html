@@ -40,7 +40,13 @@ main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 9
 .sig.pull{border-left-color:var(--org)}
 .sig{flex-wrap:wrap}
 .sig .vx{display:inline-block;margin-left:6px;padding:0 6px;border-radius:5px;background:#1d1d1d;font-family:var(--mono);font-size:12px}
-.sig canvas{display:block;width:100%;height:74px;margin-top:8px;flex-basis:100%}
+.sig canvas{display:block;width:100%;height:84px;margin-top:8px;flex-basis:100%}
+.sig .big{font-size:22px;font-weight:800}
+.sig .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;flex-basis:100%;margin-top:8px}
+.sig .stats div{display:flex;flex-direction:column}
+.sig .stats small{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.4px}
+.sig .stats b{font-size:14px;font-weight:700}
+.sig.faded{opacity:.55}
 .sig .nm{font-weight:800;color:var(--ink);font-size:16px}
 .sig .sub{font-size:12px;color:var(--dim)}
 .sig .val{margin-left:auto;text-align:right;font-weight:800;font-size:17px}
@@ -422,7 +428,7 @@ async function details(s){
   }catch(e){
     const a=OKX.oiSnap[s]; if(a&&a.length>1){ const old=a.find(x=>now-x.t<=31*60000)||a[0]; if(now-old.t>10*60000&&old.v>0) oi30=(a[a.length-1].v-old.v)/old.v*100; }
   }
-  try{ kk=await candles(s,'5m',48); }catch(e){}   // для міні-графіка: 5-хвилинні свічки за 4 години
+  try{ kk=await candles(s,'5m',96); }catch(e){}   // для міні-графіка: 5-хвилинні свічки за 8 годин
   S.details[s]={ts:now,volX,oi30,k:kk}; detPend.delete(s);
   if(view==='sig') drawMinis();
 }
@@ -476,19 +482,59 @@ function render(){
 function renderSig(){
   const el=$('sig-list');
   if(!S.feed.length){ $('e-thr').textContent=cfg.thr+'%'; $('e-win').textContent=cfg.win+' хв'; return; }
-  const feed=S.feed.slice(0,80);
-  [...new Set(feed.slice(0,MINI_N).map(e=>e.s))].forEach(details);
-  el.innerHTML=feed.map((e,i)=>{
-    const isPull=e.type==='pull', d=S.details[e.s]||{};
-    const sub=isPull?`ВІДКАТ від піку ${fmtP(e.pk)}`:`Памп за ${cfg.win} хв${e.reps>=2?` · <span class="org">⚠️ ×${e.reps} за годину</span>`:''}`;
-    return `<div class="sig ${isPull?'pull':''}" data-s="${esc(e.s)}">
-      <div><div class="nm">${esc(e.s)}<span class="vx"><span class="dim">об'єм </span>${volXh(d.volX)}</span></div><div class="sub">${sub}</div></div>
-      <div class="val num ${isPull?'org':'pos'}">${isPull?'↘ ':'+'}${Math.abs(e.chg).toFixed(2)}%<div class="tm">${hhmm(e.t)} · ${fmtP(e.price)}</div></div>
-      ${i<MINI_N?`<canvas data-mini="${esc(e.s)}" data-t="${e.t}"></canvas>`:''}</div>`;
+  // одна картка на монету: спершу ті, що зараз у пампі (за живим %), потім решта — за часом останнього сигналу
+  const last={}, first={};
+  S.feed.forEach(e=>{ if(e.type!=='pump') return; if(!last[e.s]||e.t>last[e.s].t) last[e.s]=e; if(!first[e.s]||e.t<first[e.s].t) first[e.s]=e; });
+  const coins=Object.keys(last);
+  const act=coins.filter(c=>(S.chg[c]||0)>=cfg.thr).sort((a,b)=>S.chg[b]-S.chg[a]);
+  const rest=coins.filter(c=>!act.includes(c)).sort((a,b)=>last[b].t-last[a].t);
+  const list=[...act,...rest].slice(0,40);
+  list.slice(0,MINI_N).forEach(c=>{ details(c); mcapFor(c); });
+  el.innerHTML=list.map((c,i)=>{
+    const d=S.details[c]||{}, p=S.prices[c], ch=S.chg[c]||0, isA=ch>=cfg.thr, r=repsOf(c), e=last[c], en=S.entry[c];
+    return `<div class="sig ${isA?'':'faded'}" data-s="${esc(c)}">
+      <div><div class="nm">${esc(c)}${r>=2?` <span class="org" style="font-size:13px">⚠️×${r}</span>`:''}</div>
+        <div class="sub">сигнал ${hhmm(e.t)} · +${e.chg.toFixed(2)}%</div></div>
+      <div class="val num"><span class="big">${pct(ch)}</span><div class="tm">${cfg.win} хв · ${fmtP(p)}</div></div>
+      <div class="stats num">
+        <div><small>Об'єм ×</small><b>${volXh(d.volX)}</b></div>
+        <div><small>Об'єм 24h</small><b>${fmtV(S.vol[c]||0)}</b></div>
+        <div><small>Капіталізація</small><b>${fmtMcap(MC[c])}</b></div>
+      </div>
+      ${i<MINI_N?`<canvas data-mini="${esc(c)}" data-t="${e.t}"></canvas>`:''}</div>`;
   }).join('');
   drawMinis();
 }
-// ─── Міні-графік у картці сигналу: 5-хвилинні свічки за 4 години, лінія — момент сигналу ───
+// ─── Капіталізація з CoinGecko (кеш на 6 годин) ───
+const MC=(()=>{ const c=LS.get('mc',null); return c&&Date.now()-c.t<6*3600000?c.m:{}; })();
+const mcTried=new Set(); let mcChain=Promise.resolve();
+function fmtMcap(v){ if(!v) return '<span class="dim">—</span>'; return '$'+(v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':(v/1e3).toFixed(0)+'K'); }
+async function loadMcap(){
+  if(Object.keys(MC).length>500) return;
+  for(let pg=1;pg<=4;pg++){
+    try{ const r=await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=${pg}`,{signal:AbortSignal.timeout(10000)});
+      if(!r.ok) break; const d=await r.json();
+      d.forEach(x=>{ const k=String(x.symbol||'').toUpperCase(); if(x.market_cap&&(!MC[k]||x.market_cap>MC[k])) MC[k]=x.market_cap; });
+    }catch(e){ break; }
+    await new Promise(r=>setTimeout(r,2500));
+  }
+  LS.set('mc',{t:Date.now(),m:MC}); render();
+}
+// монети, яких немає в топ-1000 — шукаємо поштучно, повільно (ліміти CoinGecko)
+function mcapFor(c){
+  if(MC[c]||mcTried.has(c)) return; mcTried.add(c);
+  mcChain=mcChain.then(async()=>{
+    try{
+      const r=await fetch('https://api.coingecko.com/api/v3/search?query='+encodeURIComponent(c),{signal:AbortSignal.timeout(8000)}); if(!r.ok) return;
+      const hit=((await r.json()).coins||[]).find(x=>String(x.symbol).toUpperCase()===c); if(!hit) return;
+      const r2=await fetch(`https://api.coingecko.com/api/v3/coins/${hit.id}?localization=false&tickers=false&community_data=false&developer_data=false`,{signal:AbortSignal.timeout(8000)}); if(!r2.ok) return;
+      const v=(await r2.json())?.market_data?.market_cap?.usd; if(v){ MC[c]=v; LS.set('mc',{t:Date.now(),m:MC}); render(); }
+    }catch(e){}
+    await new Promise(r=>setTimeout(r,3000));
+  });
+}
+setTimeout(loadMcap,8000);
+// ─── Міні-графік у картці сигналу: 5-хвилинні свічки за 8 годин, лінія — момент сигналу ───
 const MINI_N=20;
 function drawMinis(){
   document.querySelectorAll('canvas[data-mini]').forEach(cv=>{
@@ -500,7 +546,7 @@ function drawMini(cv,k,sigT){
   const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight; if(!W) return;
   cv.width=W*dpr; cv.height=H*dpr; const c=cv.getContext('2d'); c.scale(dpr,dpr);
   const lo=Math.min(...k.map(x=>x.l)), hi=Math.max(...k.map(x=>x.h)), rg=(hi-lo)||hi*0.001;
-  const y=v=>H-3-(v-lo)/rg*(H-6), step=W/k.length, bw=Math.max(1,step*0.6);
+  const y=v=>H-3-(v-lo)/rg*(H-6), step=W/k.length, bw=Math.max(1,step*0.55);
   k.forEach((x,i)=>{
     const cx=i*step+step/2, up=x.c>=x.o; c.strokeStyle=c.fillStyle=up?'#b6f23a':'#ff3d57';
     c.beginPath(); c.moveTo(cx,y(x.h)); c.lineTo(cx,y(x.l)); c.lineWidth=1; c.stroke();
